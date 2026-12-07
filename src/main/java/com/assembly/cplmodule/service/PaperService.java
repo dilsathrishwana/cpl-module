@@ -1,20 +1,25 @@
 package com.assembly.cplmodule.service;
 
+import com.assembly.cplmodule.dto.PaperRequest;
+import com.assembly.cplmodule.entity.Paper;
+import com.assembly.cplmodule.entity.PaperHistory;
+import com.assembly.cplmodule.entity.PaperStatus;
+import com.assembly.cplmodule.repository.PaperHistoryRepository;
+import com.assembly.cplmodule.repository.PaperRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.*;
-import com.assembly.cplmodule.dto.PaperRequest;
-import com.assembly.cplmodule.entity.Paper;
-import com.assembly.cplmodule.entity.PaperStatus;
-import com.assembly.cplmodule.repository.PaperRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -22,6 +27,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PaperService {
     private final PaperRepository repository;
+    private final PaperHistoryRepository historyRepository;
+
+    @Value("${app.upload-dir}")
+    private String uploadDir;
 
     public Paper create(PaperRequest request) {
         Paper paper = new Paper();
@@ -42,53 +51,70 @@ public class PaperService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paper not found"));
     }
 
-
+    @Transactional
     public Paper submit(Long id) {
         Paper paper = getById(id);
         if (paper.getStatus() != PaperStatus.DRAFT && paper.getStatus() != PaperStatus.RETURNED) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only draft or returned papers can be submitted");
         }
-        paper.setStatus(PaperStatus.SUBMITTED);
-        return repository.save(paper);
+        return changeStatus(paper, PaperStatus.SUBMITTED, null);
     }
 
+    @Transactional
     public Paper approve(Long id) {
         Paper paper = getById(id);
         if (paper.getStatus() != PaperStatus.SUBMITTED) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only submitted papers can be approved");
         }
-        paper.setStatus(PaperStatus.APPROVED);
-        return repository.save(paper);
+        return changeStatus(paper, PaperStatus.APPROVED, null);
     }
+
+    @Transactional
     public Paper returnPaper(Long id, String remarks) {
         Paper paper = getById(id);
         if (paper.getStatus() != PaperStatus.SUBMITTED) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only submitted papers can be returned");
         }
-        paper.setStatus(PaperStatus.RETURNED);
         paper.setRemarks(remarks);
-        return repository.save(paper);
+        return changeStatus(paper, PaperStatus.RETURNED, remarks);
     }
-    public Paper schedule(Long id, java.time.LocalDate date) {
+
+    @Transactional
+    public Paper schedule(Long id, LocalDate date) {
         Paper paper = getById(id);
         if (paper.getStatus() != PaperStatus.APPROVED) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only approved papers can be scheduled");
         }
-        paper.setStatus(PaperStatus.SCHEDULED);
         paper.setLayingDate(date);
-        return repository.save(paper);
+        return changeStatus(paper, PaperStatus.SCHEDULED, null);
     }
 
+    @Transactional
     public Paper lay(Long id) {
         Paper paper = getById(id);
         if (paper.getStatus() != PaperStatus.SCHEDULED) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only scheduled papers can be laid");
         }
-        paper.setStatus(PaperStatus.LAID);
+        return changeStatus(paper, PaperStatus.LAID, null);
+    }
+
+    public List<PaperHistory> getHistory(Long id) {
+        getById(id);
+        return historyRepository.findByPaperIdOrderByChangedAtAsc(id);
+    }
+
+    private Paper changeStatus(Paper paper, PaperStatus newStatus, String remarks) {
+        PaperHistory history = new PaperHistory();
+        history.setPaperId(paper.getId());
+        history.setOldStatus(paper.getStatus());
+        history.setNewStatus(newStatus);
+        history.setRemarks(remarks);
+        history.setChangedAt(LocalDateTime.now());
+        historyRepository.save(history);
+
+        paper.setStatus(newStatus);
         return repository.save(paper);
     }
-    @Value("${app.upload-dir}")
-    private String uploadDir;
 
     public Paper upload(Long id, MultipartFile file) {
         Paper paper = getById(id);
