@@ -1,0 +1,51 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1-create-paper
+      author: dilsath
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: paper
+      changes:
+        - createTable:
+            tableName: paper
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+              - column: { name: title, type: VARCHAR(255) }
+              - column: { name: paper_type, type: VARCHAR(255) }
+              - column: { name: department_id, type: BIGINT }
+              - column: { name: status, type: "ENUM('DRAFT','SUBMITTED','RETURNED','APPROVED','SCHEDULED','LAID')" }
+              - column: { name: created_at, type: DATETIME(6) }
+              - column: { name: remarks, type: VARCHAR(255) }
+              - column: { name: laying_date, type: DATE }
+              - column: { name: file_name, type: VARCHAR(255) }
+
+  - changeSet:
+      id: 2-create-paper-history
+      author: dilsath
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: paper_history
+      changes:
+        - createTable:
+            tableName: paper_history
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+              - column: { name: paper_id, type: BIGINT }
+              - column: { name: old_status, type: "ENUM('DRAFT','SUBMITTED','RETURNED','APPROVED','SCHEDULED','LAID')" }
+              - column: { name: new_status, type: "ENUM('DRAFT','SUBMITTED','RETURNED','APPROVED','SCHEDULED','LAID')" }
+              - column: { name: remarks, type: VARCHAR(255) }
+              - column: { name: changed_at, type: DATETIME(6) }
