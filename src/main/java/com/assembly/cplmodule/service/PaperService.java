@@ -1,5 +1,6 @@
 package com.assembly.cplmodule.service;
-
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import com.assembly.cplmodule.dto.PaperRequest;
 import com.assembly.cplmodule.entity.Paper;
 import com.assembly.cplmodule.entity.PaperHistory;
@@ -45,12 +46,12 @@ public class PaperService {
     public List<Paper> getAll() {
         return repository.findAll();
     }
-
+    @Cacheable(value = "papers", key = "#id")
     public Paper getById(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paper not found"));
     }
-
+    @CacheEvict(value = "papers", key ="#id" )
     @Transactional
     public Paper submit(Long id) {
         Paper paper = getById(id);
@@ -59,7 +60,7 @@ public class PaperService {
         }
         return changeStatus(paper, PaperStatus.SUBMITTED, null);
     }
-
+    @CacheEvict(value = "papers", key = "#id")
     @Transactional
     public Paper approve(Long id) {
         Paper paper = getById(id);
@@ -68,7 +69,7 @@ public class PaperService {
         }
         return changeStatus(paper, PaperStatus.APPROVED, null);
     }
-
+    @CacheEvict(value = "papers", key = "#id")
     @Transactional
     public Paper returnPaper(Long id, String remarks) {
         Paper paper = getById(id);
@@ -78,7 +79,7 @@ public class PaperService {
         paper.setRemarks(remarks);
         return changeStatus(paper, PaperStatus.RETURNED, remarks);
     }
-
+    @CacheEvict(value = "papers", key = "#id")
     @Transactional
     public Paper schedule(Long id, LocalDate date) {
         Paper paper = getById(id);
@@ -88,8 +89,9 @@ public class PaperService {
         paper.setLayingDate(date);
         return changeStatus(paper, PaperStatus.SCHEDULED, null);
     }
-
+    @CacheEvict(value = "papers", key = "#id")
     @Transactional
+
     public Paper lay(Long id) {
         Paper paper = getById(id);
         if (paper.getStatus() != PaperStatus.SCHEDULED) {
@@ -115,7 +117,7 @@ public class PaperService {
         paper.setStatus(newStatus);
         return repository.save(paper);
     }
-
+    @CacheEvict(value = "papers", key = "#id")
     public Paper upload(Long id, MultipartFile file) {
         Paper paper = getById(id);
         if (paper.getStatus() != PaperStatus.DRAFT && paper.getStatus() != PaperStatus.RETURNED) {
