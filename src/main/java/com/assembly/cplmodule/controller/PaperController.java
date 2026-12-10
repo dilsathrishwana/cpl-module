@@ -76,10 +76,12 @@ public class PaperController {
 
     @GetMapping("/{id}/document")
     public ResponseEntity<Resource> download(@PathVariable Long id) {
+        Paper paper = service.getById(id);
         Resource file = service.download(id);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file.getFilename() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + paper.getFileName() + "\"")
                 .body(file);
     }
 }
